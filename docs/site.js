@@ -25,7 +25,46 @@ $$('.enquiry').forEach(f => f.addEventListener('submit', async e => {
   btn.disabled = false;
 }));
 
-$$('.carousel').forEach(c => $$('[data-dir]', c).forEach(b => (b.onclick = () => $('.track', c).scrollBy({ left: b.dataset.dir * 340, behavior: 'smooth' }))));
+// Banner slider: show one slide, hide the rest, and mark the matching dot.
+$$('[data-slider]').forEach(s => {
+  const slides = $$('[data-slide]', s), dots = $$('[data-go]', s), pause = $('[data-pause]', s);
+  let now = 0, timer;
+  const show = i => {
+    now = (i + slides.length) % slides.length; // % wraps the last slide back to the first
+    slides.forEach((el, k) => (el.hidden = k !== now));
+    dots.forEach((d, k) => d.toggleAttribute('aria-current', k === now));
+  };
+  const stop = () => { clearInterval(timer); timer = null; pause.textContent = 'Play'; };
+  const play = () => { timer = setInterval(() => show(now + 1), 6000); pause.textContent = 'Pause'; };
+  dots.forEach((d, k) => (d.onclick = () => { stop(); show(k); }));
+  pause.onclick = () => (timer ? stop() : play());
+  show(0);
+  // Respect visitors who ask their device for less motion.
+  matchMedia('(prefers-reduced-motion: reduce)').matches ? stop() : play();
+});
+
+// Carousels: the browser does the scrolling; buttons and dots only move it.
+$$('.carousel').forEach(c => {
+  const track = $('.track', c), items = [...track.children], box = $('.dots', c);
+  const left = el => el.offsetLeft - items[0].offsetLeft;
+  $$('[data-dir]', c).forEach(b => (b.onclick = () => track.scrollBy({ left: b.dataset.dir * items[0].offsetWidth, behavior: 'smooth' })));
+  if (!box) return;
+  const dots = items.map((el, i) => {
+    const d = document.createElement('button');
+    d.setAttribute('aria-label', 'Show item ' + (i + 1));
+    d.onclick = () => track.scrollTo({ left: left(el), behavior: 'smooth' });
+    box.append(d);
+    return d;
+  });
+  const mark = () => {
+    const max = track.scrollWidth - track.clientWidth;
+    // Drop dots for positions the track cannot scroll to on wide screens.
+    const last = Math.max(0, items.findIndex(el => left(el) >= max - 2));
+    const near = items.reduce((best, el, i) => Math.abs(left(el) - track.scrollLeft) < Math.abs(left(items[best]) - track.scrollLeft) ? i : best, 0);
+    dots.forEach((d, i) => { d.hidden = i > last; d.toggleAttribute('aria-current', i === Math.min(near, last)); });
+  };
+  track.addEventListener('scroll', mark); addEventListener('resize', mark); mark();
+});
 
 $$('.shot').forEach(b => (b.onclick = () => {
   const box = $('#lightbox');
