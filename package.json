@@ -1,0 +1,7 @@
+{
+  "name": "helix-and-wire",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static website for a spring and wire-form manufacturer",
+  "scripts": { "build": "node src/build.js" }
+}
